@@ -248,11 +248,25 @@ export default function Sotuv() {
   const [payOpen, setPayOpen] = useState(false);
   const [done, setDone] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [catOpen, setCatOpen] = useState(false);
+  const [catQuery, setCatQuery] = useState("");
   const searchRef = useRef(null);
 
   const list = products.data?.data || [];
   const categories = products.data?.summary.categories || [];
   const customers = customersQ.data?.data || [];
+
+  const categoryCounts = useMemo(() => {
+    const counts = {};
+    for (const p of products.data?.data || []) {
+      if (p.category) counts[p.category] = (counts[p.category] || 0) + 1;
+    }
+    return counts;
+  }, [products.data?.data]);
+
+  const cq = catQuery.trim().toLowerCase();
+  const showAllCat = !cq || "barchasi".includes(cq);
+  const filteredCategories = categories.filter((c) => !cq || c.toLowerCase().includes(cq));
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -276,6 +290,9 @@ export default function Sotuv() {
 
   useEffect(() => {
     const onKey = (e) => {
+      if (e.key === "Escape" && catOpen) {
+        setCatOpen(false);
+      }
       if (e.key === "F2") {
         e.preventDefault();
         searchRef.current?.focus();
@@ -287,7 +304,7 @@ export default function Sotuv() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cart.length]);
+  }, [cart.length, catOpen]);
 
   const onSearchEnter = (e) => {
     if (e.key !== "Enter") return;
@@ -334,10 +351,15 @@ export default function Sotuv() {
         <div className="pos-search">
           <Icon name="search" size={20} />
           <input ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchEnter} />
+          {search && (
+            <button type="button" className="icon-btn sm" onClick={() => setSearch("")} aria-label="Qidiruvni tozalash">
+              <Icon name="x" size={14} />
+            </button>
+          )}
           <kbd>F2</kbd>
         </div>
 
-        <div className="chips">
+        <div className="chips pos-chips-desktop">
           <button className={!cat ? "active" : ""} onClick={() => setCat("")}>
             Barchasi
           </button>
@@ -346,6 +368,31 @@ export default function Sotuv() {
               {c}
             </button>
           ))}
+        </div>
+
+        <div className="pos-cat-mobile">
+          <button
+            type="button"
+            className={"cat-trigger" + (cat ? " active" : "")}
+            onClick={() => {
+              setCatQuery("");
+              setCatOpen(true);
+            }}
+          >
+            <span className="cat-trigger-left">
+              <span className="iconbox ib-green" style={{ width: 30, height: 30 }}>
+                <Icon name="grid" size={16} />
+              </span>
+              <span className="cat-trigger-text">
+                <small className="muted">Bo'lim</small>
+                <b>{cat || "Barchasi"}</b>
+              </span>
+            </span>
+            <span className="cat-trigger-right">
+              <span className="cat-count">{cat ? categoryCounts[cat] || 0 : list.length}</span>
+              <Icon name="chevDown" size={16} />
+            </span>
+          </button>
         </div>
 
         <div className="row-between section-title">
@@ -394,6 +441,77 @@ export default function Sotuv() {
         <div className="sheet-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setCartOpen(false)}>
           <div className="sheet">
             <CartPanel {...cartProps} onClose={() => setCartOpen(false)} />
+          </div>
+        </div>
+      )}
+
+      {catOpen && (
+        <div className="sheet-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setCatOpen(false)}>
+          <div className="sheet cat-sheet">
+            <div className="cat-sheet-head">
+              <div>
+                <h3>Bo'limlar</h3>
+                <small className="muted">{categories.length} ta bo'lim</small>
+              </div>
+              <button type="button" className="icon-btn" onClick={() => setCatOpen(false)} aria-label="Yopish">
+                <Icon name="x" size={20} />
+              </button>
+            </div>
+
+            <div className="cat-sheet-search">
+              <div className="input-wrap has-icon">
+                <Icon name="search" size={16} className="input-icon" />
+                <input
+                  value={catQuery}
+                  onChange={(e) => setCatQuery(e.target.value)}
+                  placeholder="Bo'lim qidirish..."
+                />
+                {catQuery && (
+                  <button type="button" className="icon-btn sm" onClick={() => setCatQuery("")} aria-label="Tozalash" style={{ marginRight: 6 }}>
+                    <Icon name="x" size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="cat-sheet-list">
+              {showAllCat && (
+                <button
+                  type="button"
+                  className={"cat-option" + (!cat ? " active" : "")}
+                  onClick={() => {
+                    setCat("");
+                    setCatOpen(false);
+                  }}
+                >
+                  <span className="cat-option-name">Barchasi</span>
+                  <span className="cat-option-meta">
+                    <span className="cat-option-count">{list.length}</span>
+                    {!cat && <Icon name="check" size={16} />}
+                  </span>
+                </button>
+              )}
+              {filteredCategories.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={"cat-option" + (cat === c ? " active" : "")}
+                  onClick={() => {
+                    setCat(c);
+                    setCatOpen(false);
+                  }}
+                >
+                  <span className="cat-option-name">{c}</span>
+                  <span className="cat-option-meta">
+                    <span className="cat-option-count">{categoryCounts[c] || 0}</span>
+                    {cat === c && <Icon name="check" size={16} />}
+                  </span>
+                </button>
+              ))}
+              {!showAllCat && filteredCategories.length === 0 && (
+                <Empty icon="search" title="Bo'lim topilmadi" text="Boshqa nom bilan qidirib ko'ring" />
+              )}
+            </div>
           </div>
         </div>
       )}
